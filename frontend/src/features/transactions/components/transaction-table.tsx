@@ -18,11 +18,13 @@ import { amountColorClass, formatSignedAmount } from "@/lib/amount";
 interface TransactionTableProps {
   transactions: Transaction[];
   sourceLabel: (source: string) => string;
+  categoryLabel: (transaction: Transaction) => string;
 }
 
 export function TransactionTable({
   transactions,
   sourceLabel,
+  categoryLabel,
 }: Readonly<TransactionTableProps>) {
   const { t, language } = useLanguage();
 
@@ -34,6 +36,7 @@ export function TransactionTable({
             <TableHead>{t("transactions.list.date")}</TableHead>
             <TableHead>{t("transactions.list.time")}</TableHead>
             <TableHead>{t("transactions.list.description")}</TableHead>
+            <TableHead>{t("transactions.list.category")}</TableHead>
             <TableHead className="text-right">{t("transactions.list.amount")}</TableHead>
             <TableHead>{t("transactions.list.source")}</TableHead>
             <TableHead className="w-[140px]"></TableHead>
@@ -47,6 +50,7 @@ export function TransactionTable({
                 {formatCreatedTime(transaction.created_at, language) ?? "-"}
               </TableCell>
               <TableCell>{transaction.description}</TableCell>
+              <TableCell className="text-muted-foreground">{categoryLabel(transaction)}</TableCell>
               <TableCell className={`text-right font-medium ${amountColorClass(transaction.amount)}`}>
                 {formatSignedAmount(transaction.amount)}
               </TableCell>

@@ -5,6 +5,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from decimal import Decimal
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -171,6 +172,23 @@ def export_transactions(
     )
 
 
+@router.get("/export/months")
+def list_export_months(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Months ("YYYY-MM") that have at least one transaction, newest first: what the PDF export can be limited to."""
+    month = func.to_char(Transaction.date, "YYYY-MM")
+    rows = (
+        db.query(month)
+        .filter(Transaction.user_id == current_user.id)
+        .group_by(month)
+        .order_by(month.desc())
+        .all()
+    )
+    return {"months": [row[0] for row in rows]}
+
+
 @router.get("/export/pdf")
 def export_transactions_pdf(
     db: Annotated[Session, Depends(get_db)],
@@ -180,6 +198,7 @@ def export_transactions_pdf(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
     lang: Annotated[str, Query(pattern=r"^(en|fr)$")] = "en",
+    report: Annotated[str, Query(pattern=r"^(summary|detail|full)$")] = "full",
 ):
     query = _filtered_transactions_query(db, current_user, search, category_id, date_from, date_to)
     transactions = query.order_by(Transaction.date.desc(), Transaction.id.desc()).all()
@@ -198,7 +217,14 @@ def export_transactions_pdf(
     }
 
     buffer = generate_transactions_pdf(
-        transactions, category_names, current_user.email, monthly_incomes, lang
+        transactions,
+        category_names,
+        current_user.email,
+        monthly_incomes,
+        lang,
+        report=report,
+        date_from=date_from,
+        date_to=date_to,
     )
     return StreamingResponse(
         buffer,

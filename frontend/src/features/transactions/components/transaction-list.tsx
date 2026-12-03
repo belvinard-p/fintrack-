@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTransactions } from "../hooks/use-transactions";
 import { useSourceLabel } from "../hooks/use-source-label";
+import { useCategoryLabel } from "../hooks/use-category-label";
 import { TransactionCardList } from "./transaction-card-list";
 import { TransactionTable } from "./transaction-table";
 import { TransactionMonthPicker } from "./transaction-month-picker";
@@ -21,6 +22,7 @@ export function TransactionList() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const sourceLabel = useSourceLabel();
+  const categoryLabel = useCategoryLabel();
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -69,8 +71,16 @@ export function TransactionList() {
 
       {data && data.items.length > 0 && (
         <>
-          <TransactionCardList transactions={data.items} sourceLabel={sourceLabel} />
-          <TransactionTable transactions={data.items} sourceLabel={sourceLabel} />
+          <TransactionCardList
+            transactions={data.items}
+            sourceLabel={sourceLabel}
+            categoryLabel={categoryLabel}
+          />
+          <TransactionTable
+            transactions={data.items}
+            sourceLabel={sourceLabel}
+            categoryLabel={categoryLabel}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">

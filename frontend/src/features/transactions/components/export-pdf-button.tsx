@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { exportTransactionsPdf } from "../services/transactions-api";
+import {
+  exportTransactionsPdf,
+  fetchExportMonths,
+  type PdfReportType,
+} from "../services/transactions-api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,15 +17,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { extractErrorMessage } from "@/lib/error";
 
-function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
+const ALL_MONTHS = "all";
+
+const REPORT_TYPES: { value: PdfReportType; fileName: string }[] = [
+  { value: "summary", fileName: "summary" },
+  { value: "detail", fileName: "transactions" },
+  { value: "full", fileName: "report" },
+];
 
 function monthRange(month: string): { dateFrom: string; dateTo: string } {
   const [year, m] = month.split("-").map(Number);
@@ -32,22 +38,48 @@ function monthRange(month: string): { dateFrom: string; dateTo: string } {
   };
 }
 
+function monthLabel(month: string, language: string): string {
+  const [year, m] = month.split("-").map(Number);
+  const label = new Date(year, m - 1, 1).toLocaleDateString(language, { month: "long", year: "numeric" });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export function ExportPdfButton() {
   const { t, language } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [allMonths, setAllMonths] = useState(true);
-  const [month, setMonth] = useState(currentMonth());
+  const [report, setReport] = useState<PdfReportType>("summary");
+  const [months, setMonths] = useState<string[]>([]);
+  const [period, setPeriod] = useState(ALL_MONTHS);
   const [isExporting, setIsExporting] = useState(false);
+
+  // Only months that have transactions are offered; the newest one is preselected.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetchExportMonths()
+      .then((list) => {
+        if (cancelled) return;
+        setMonths(list);
+        setPeriod(list[0] ?? ALL_MONTHS);
+      })
+      .catch(() => {
+        if (!cancelled) setMonths([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   async function handleExport() {
     setIsExporting(true);
     try {
-      const range = !allMonths && month ? monthRange(month) : undefined;
-      const blob = await exportTransactionsPdf(language, range);
+      const range = period === ALL_MONTHS ? undefined : monthRange(period);
+      const blob = await exportTransactionsPdf(language, { report, range });
+      const baseName = REPORT_TYPES.find((r) => r.value === report)?.fileName ?? "report";
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = range ? `transactions-${month}.pdf` : "transactions.pdf";
+      link.download = `${baseName}-${range ? period : ALL_MONTHS}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -70,39 +102,55 @@ export function ExportPdfButton() {
           <DialogTitle>{t("transactions.export.pdfTitle")}</DialogTitle>
           <DialogDescription>{t("transactions.export.pdfDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={allMonths ? "default" : "outline"}
-              onClick={() => setAllMonths(true)}
-            >
-              {t("transactions.export.allMonths")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={!allMonths ? "default" : "outline"}
-              onClick={() => setAllMonths(false)}
-            >
-              {t("transactions.export.specificMonth")}
-            </Button>
-          </div>
-          {!allMonths && (
-            <div className="space-y-2">
-              <Label htmlFor="export-month">{t("transactions.export.monthLabel")}</Label>
-              <Input
-                id="export-month"
-                type="month"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-              />
+        <div className="space-y-5">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t("transactions.export.reportType")}</legend>
+            <div className="grid gap-2">
+              {REPORT_TYPES.map(({ value }) => (
+                <label
+                  key={value}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors ${
+                    report === value ? "border-ring bg-muted" : "hover:bg-muted/50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="pdf-report-type"
+                    value={value}
+                    checked={report === value}
+                    onChange={() => setReport(value)}
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="block font-medium">{t(`transactions.export.report.${value}.title`)}</span>
+                    <span className="block text-muted-foreground">
+                      {t(`transactions.export.report.${value}.description`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
             </div>
-          )}
+          </fieldset>
+
+          <div className="space-y-2">
+            <Label htmlFor="export-period">{t("transactions.export.period")}</Label>
+            <select
+              id="export-period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+              className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            >
+              <option value={ALL_MONTHS}>{t("transactions.export.allMonths")}</option>
+              {months.map((month) => (
+                <option key={month} value={month}>
+                  {monthLabel(month, language)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <DialogFooter>
-          <Button onClick={handleExport} disabled={isExporting || (!allMonths && !month)}>
+          <Button onClick={handleExport} disabled={isExporting}>
             {isExporting ? t("transactions.export.exportingPdf") : t("transactions.export.download")}
           </Button>
         </DialogFooter>

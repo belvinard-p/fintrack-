@@ -335,6 +335,71 @@ def test_pdf_labels_goal_contributions_and_debt_payments_by_origin():
     assert category_label(tx(None, "manual"), names, t) == "Non catégorisé"
 
 
+def test_export_months_lists_only_months_with_data(client, db_session):
+    headers = register_and_login(client, email="exportmonths@example.com")
+    account_id = default_account_id(client, headers)
+    user_id = get_user_id(client, headers)
+
+    assert client.get("/transactions/export/months", headers=headers).json() == {"months": []}
+
+    insert_transaction(db_session, user_id, account_id, date(2026, 3, 15), "March", "-10.00")
+    insert_transaction(db_session, user_id, account_id, date(2026, 1, 2), "January", "-10.00")
+    insert_transaction(db_session, user_id, account_id, date(2026, 1, 20), "January again", "-5.00")
+
+    response = client.get("/transactions/export/months", headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {"months": ["2026-03", "2026-01"]}
+
+
+def test_export_months_requires_auth(client):
+    assert client.get("/transactions/export/months").status_code == 401
+
+
+def test_export_pdf_report_types(client):
+    headers = register_and_login(client, email="pdfreports@example.com")
+    account_id = default_account_id(client, headers)
+    client.post(
+        "/transactions/",
+        json={"account_id": account_id, "date": TODAY_ISO, "description": "Lunch", "amount": "-10.00"},
+        headers=headers,
+    )
+    for report in ("summary", "detail", "full"):
+        response = client.get("/transactions/export/pdf", params={"report": report}, headers=headers)
+        assert response.status_code == 200, report
+        assert response.content.startswith(b"%PDF")
+
+    assert client.get("/transactions/export/pdf", params={"report": "nope"}, headers=headers).status_code == 422
+
+
+def test_pdf_savings_are_not_counted_as_expenses():
+    from types import SimpleNamespace
+
+    from app.services.pdf_export import build_month_rows, build_savings_by_month
+
+    transactions = [
+        SimpleNamespace(date=date(2026, 12, 3), amount=Decimal("-50000"), source="goal_contribution"),
+        SimpleNamespace(date=date(2026, 12, 4), amount=Decimal("-2000"), source="manual"),
+        SimpleNamespace(date=date(2026, 12, 5), amount=Decimal("-3000"), source="debt_payment"),
+    ]
+    assert build_month_rows(transactions, {}) == [("2026-12", None, Decimal("5000"))]
+    assert build_savings_by_month(transactions) == {"2026-12": Decimal("50000")}
+
+
+def test_pdf_format_amount_and_period_label():
+    from app.services.pdf_export import PDF_TRANSLATIONS, format_amount, period_label
+
+    assert format_amount(Decimal("400000.00"), "en") == "400,000"
+    assert format_amount(Decimal("-1234.50"), "en") == "-1,234.50"
+    assert format_amount(Decimal("400000"), "fr") == "400 000"
+    assert format_amount(Decimal("-1234.50"), "fr") == "-1 234,50"
+
+    fr, en = PDF_TRANSLATIONS["fr"], PDF_TRANSLATIONS["en"]
+    assert period_label(fr, date(2026, 11, 1), date(2026, 11, 30)) == "novembre 2026"
+    assert period_label(en, date(2026, 2, 1), date(2026, 2, 28)) == "February 2026"
+    assert period_label(en, date(2026, 2, 3), date(2026, 3, 9)) == "2026-02-03 → 2026-03-09"
+    assert period_label(en, None, None) == "All months"
+
+
 def test_export_transactions_pdf_requires_auth(client):
     response = client.get("/transactions/export/pdf")
     assert response.status_code == 401

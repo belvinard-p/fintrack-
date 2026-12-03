@@ -10,11 +10,13 @@ import { useLanguage } from "@/lib/i18n";
 interface TransactionCardListProps {
   transactions: Transaction[];
   sourceLabel: (source: string) => string;
+  categoryLabel: (transaction: Transaction) => string;
 }
 
 export function TransactionCardList({
   transactions,
   sourceLabel,
+  categoryLabel,
 }: Readonly<TransactionCardListProps>) {
   const { language } = useLanguage();
 
@@ -37,7 +39,7 @@ export function TransactionCardList({
           </div>
           <div className="flex items-center justify-between">
             <p className="text-xs text-muted-foreground capitalize">
-              {sourceLabel(transaction.source)}
+              {categoryLabel(transaction)} · {sourceLabel(transaction.source)}
             </p>
             <div className="flex gap-2">
               <EditTransactionDialog transaction={transaction} />

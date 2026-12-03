@@ -50,13 +50,21 @@ export async function exportTransactionsCsv(): Promise<Blob> {
   return response.data;
 }
 
+export type PdfReportType = "summary" | "detail" | "full";
+
+export async function fetchExportMonths(): Promise<string[]> {
+  const response = await api.get<{ months: string[] }>("/transactions/export/months");
+  return response.data.months;
+}
+
 export async function exportTransactionsPdf(
   lang: string,
-  range?: { dateFrom: string; dateTo: string },
+  options: { report?: PdfReportType; range?: { dateFrom: string; dateTo: string } } = {},
 ): Promise<Blob> {
+  const { report = "full", range } = options;
   const response = await api.get("/transactions/export/pdf", {
     responseType: "blob",
-    params: { lang, date_from: range?.dateFrom, date_to: range?.dateTo },
+    params: { lang, report, date_from: range?.dateFrom, date_to: range?.dateTo },
   });
   return response.data;
 }
