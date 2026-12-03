@@ -28,3 +28,25 @@ export function formatSignedAmount(amount: string | number): string {
   if (value > 0 && !str.startsWith("+")) return `+${str}`;
   return str;
 }
+
+const AMOUNT_PART = /^(\d+([.,]\d*)?|[.,]\d+)$/;
+
+/** Characters allowed while typing a sum of amounts such as "1500 + 2000.50". */
+export function sanitizeAmountExpression(value: string): string {
+  return value.replaceAll(/[^\d.,+\s]/g, "");
+}
+
+/**
+ * Adds up amounts typed as "1500 + 2000 + 500". Returns the total (2 decimals), or null when the text is empty
+ * or any part is not a plain positive number, so a half-typed sum never turns into a wrong amount.
+ */
+export function sumAmounts(expression: string): number | null {
+  const parts = expression.split("+").map((part) => part.trim());
+  if (parts.some((part) => !AMOUNT_PART.test(part))) return null;
+  const total = parts.reduce((sum, part) => sum + Number(part.replace(",", ".")), 0);
+  return Math.round(total * 100) / 100;
+}
+
+export function hasMultipleAmounts(expression: string): boolean {
+  return expression.includes("+");
+}

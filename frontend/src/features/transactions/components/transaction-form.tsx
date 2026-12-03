@@ -13,6 +13,7 @@ import {
 } from "@/features/recurring-transactions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AmountSumInput } from "@/components/amount-sum-input";
 import { Label } from "@/components/ui/label";
 import { CategoryDot } from "@/components/category-dot";
 import { FrequencyToggle, type TransactionFrequency } from "@/components/frequency-toggle";
@@ -20,7 +21,7 @@ import { useLanguage } from "@/lib/i18n";
 import { stripDigits } from "@/lib/text";
 import { extractErrorMessage } from "@/lib/error";
 import { getTodayIso, getFirstDayOfCurrentMonthIso } from "@/lib/date";
-import { toSignedAmount } from "@/lib/amount";
+import { sumAmounts, toSignedAmount } from "@/lib/amount";
 import {
   Combobox,
   ComboboxContent,
@@ -47,12 +48,16 @@ export function TransactionForm() {
   const selectedAccountId = accountId || (accounts?.[0] ? String(accounts[0].id) : "");
   const { data: budgetStatuses } = useBudgetStatus(getCurrentMonth());
 
+  // The field may hold several amounts ("1500 + 2000"); everything below works on their total.
+  const total = sumAmounts(amount);
+  const totalValue = total === null ? "" : String(total);
+
   const isPending = createTransaction.isPending || createRecurring.isPending;
   const dayOfMonth = date ? Math.min(Number(date.split("-")[2]), 28) : null;
 
   const matchingBudget = budgetStatuses?.find((s) => String(s.category_id) === categoryId);
   const budgetImpact =
-    frequency === "once" ? projectBudgetImpact(matchingBudget, Number(amount)) : null;
+    frequency === "once" ? projectBudgetImpact(matchingBudget, Number(totalValue)) : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,7 +68,7 @@ export function TransactionForm() {
         await createRecurring.mutateAsync({
           account_id: Number(selectedAccountId),
           description,
-          amount: toSignedAmount(amount, "expense"),
+          amount: toSignedAmount(totalValue, "expense"),
           day_of_month: dayOfMonth as number,
           start_date: date,
           category_id: categoryId ? parseInt(categoryId, 10) : null,
@@ -75,7 +80,7 @@ export function TransactionForm() {
           account_id: Number(selectedAccountId),
           date,
           description,
-          amount: toSignedAmount(amount, "expense"),
+          amount: toSignedAmount(totalValue, "expense"),
           category_id: categoryId ? parseInt(categoryId, 10) : null,
         });
         toast.success(t("transactions.form.added"));
@@ -145,15 +150,11 @@ export function TransactionForm() {
 
       <div className="space-y-2">
         <Label htmlFor="amount">{t("transactions.form.amount")}</Label>
-        <Input
+        <AmountSumInput
           id="amount"
-          type="number"
-          min="0.01"
-          step="0.01"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={setAmount}
           placeholder={t("transactions.form.amountPlaceholder")}
-          required
         />
       </div>
 
@@ -219,7 +220,7 @@ export function TransactionForm() {
         )}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isPending || !date || !description || !amount || !selectedAccountId}>
+      <Button type="submit" className="w-full" disabled={isPending || !date || !description || !total || !selectedAccountId}>
         {submitLabel(isPending, frequency)}
       </Button>
     </form>

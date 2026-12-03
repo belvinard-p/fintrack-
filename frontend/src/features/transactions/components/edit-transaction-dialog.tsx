@@ -11,6 +11,7 @@ import { useCreateRecurringTransaction } from "@/features/recurring-transactions
 import { Transaction } from "../types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AmountSumInput } from "@/components/amount-sum-input";
 import { Label } from "@/components/ui/label";
 import { CategoryDot } from "@/components/category-dot";
 import { TransactionTypeToggle } from "@/components/transaction-type-toggle";
@@ -34,6 +35,7 @@ import {
 import {
   getTransactionType,
   toAbsoluteAmount,
+  sumAmounts,
   toSignedAmount,
   type TransactionType,
 } from "@/lib/amount";
@@ -72,6 +74,10 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
 
   const dayOfMonth = date ? Math.min(Number(date.split("-")[2]), 28) : null;
 
+  // The field may hold several amounts ("1500 + 2000"); everything below works on their total.
+  const total = sumAmounts(amount);
+  const totalValue = total === null ? "" : String(total);
+
   const originalType = getTransactionType(transaction.amount);
   const alreadyCounted =
     originalType === "expense" && String(transaction.category_id) === categoryId
@@ -79,7 +85,7 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
       : 0;
   const matchingBudget = budgetStatuses?.find((s) => String(s.category_id) === categoryId);
   const budgetImpact =
-    type === "expense" ? projectBudgetImpact(matchingBudget, Number(amount), alreadyCounted) : null;
+    type === "expense" ? projectBudgetImpact(matchingBudget, Number(totalValue), alreadyCounted) : null;
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -106,7 +112,7 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
           account_id: Number(accountId),
           date,
           description,
-          amount: toSignedAmount(amount, type),
+          amount: toSignedAmount(totalValue, type),
           category_id: categoryId ? Number.parseInt(categoryId, 10) : null,
         },
       });
@@ -115,7 +121,7 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
         await createRecurring.mutateAsync({
           account_id: Number(accountId),
           description,
-          amount: toSignedAmount(amount, type),
+          amount: toSignedAmount(totalValue, type),
           day_of_month: dayOfMonth as number,
           start_date: getFirstDayOfNextMonthIso(),
           category_id: categoryId ? Number.parseInt(categoryId, 10) : null,
@@ -189,16 +195,12 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
               idPrefix={`edit-transaction-type-${transaction.id}`}
             />
             )}
-            <Input
+            <AmountSumInput
               id={`edit-amount-${transaction.id}`}
-              type="number"
-              min="0.01"
-              step="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={setAmount}
               disabled={!canEditAmountAndDate}
               title={!canEditAmountAndDate ? t("transactions.list.linkedTransactionAmountDateLocked") : undefined}
-              required
             />
           </div>
 
@@ -286,7 +288,7 @@ export function EditTransactionDialog({ transaction }: Readonly<{ transaction: T
             <DialogClose render={<Button variant="outline" type="button" />}>
               {t("common.cancel")}
             </DialogClose>
-            <Button type="submit" disabled={updateTransaction.isPending || createRecurring.isPending}>
+            <Button type="submit" disabled={updateTransaction.isPending || createRecurring.isPending || !total}>
               {updateTransaction.isPending || createRecurring.isPending
                 ? t("common.saving")
                 : t("common.save")}
