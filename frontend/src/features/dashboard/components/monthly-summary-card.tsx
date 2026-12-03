@@ -4,6 +4,7 @@ import { useMonthlySummary } from "../hooks/use-monthly-summary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CategoryBreakdownList } from "./category-breakdown-list";
+import { SavedToGoalsCard } from "./saved-to-goals-card";
 import { PeriodDelta } from "./period-delta";
 import { MonthlyIncomeDialog, useMonthlyIncome } from "@/features/income";
 import { useLanguage } from "@/lib/i18n";
@@ -48,7 +49,7 @@ export function MonthlySummaryCard({ month }: Readonly<{ month: string }>) {
 
         {summary && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               {summary.income_set && (
                 <div className="space-y-1 rounded-lg border p-4">
                   <p className="text-sm text-muted-foreground">{t("dashboard.summary.income")}</p>
@@ -76,6 +77,8 @@ export function MonthlySummaryCard({ month }: Readonly<{ month: string }>) {
                   period="month"
                 />
               </div>
+
+              <SavedToGoalsCard total={summary.total_savings} />
 
               {summary.income_set && (
                 <>

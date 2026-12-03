@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { useCreateDebtPayment } from "../hooks/use-create-debt-payment";
 import { Debt } from "../types";
 import { useAccounts } from "@/features/accounts";
+import { useCategories } from "@/features/categories";
+import { CategoryDot } from "@/components/category-dot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,11 +36,16 @@ export function LogPaymentDialog({ debt }: Readonly<{ debt: Debt }>) {
   const [date, setDate] = useState(getTodayIso());
   const [amount, setAmount] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const createPayment = useCreateDebtPayment(debt.id);
   const { data: accounts } = useAccounts();
   const selectedAccountId = accountId || (accounts?.[0] ? String(accounts[0].id) : "");
+  const { data: categories } = useCategories();
+  // A payment counts against a category's budget: the user's "Debt" category is preselected when there is one.
+  const defaultCategory = categories?.find((category) => category.name.toLowerCase() === "debt");
+  const selectedCategoryId = categoryId ?? (defaultCategory ? String(defaultCategory.id) : "");
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -46,6 +53,7 @@ export function LogPaymentDialog({ debt }: Readonly<{ debt: Debt }>) {
       setDate(getTodayIso());
       setAmount("");
       setAccountId("");
+      setCategoryId(null);
       setError(null);
     }
   }
@@ -58,6 +66,7 @@ export function LogPaymentDialog({ debt }: Readonly<{ debt: Debt }>) {
         date,
         amount,
         account_id: Number(selectedAccountId),
+        category_id: selectedCategoryId ? Number(selectedCategoryId) : undefined,
       });
       setOpen(false);
       toast.success(
@@ -82,6 +91,7 @@ export function LogPaymentDialog({ debt }: Readonly<{ debt: Debt }>) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <p className="text-red-600 text-sm">{error}</p>}
+          <p className="text-sm text-muted-foreground">{t("debts.payment.recordedTip")}</p>
 
           <div className="space-y-2">
             <Label htmlFor={`payment-date-${debt.id}`}>{t("debts.payment.date")}</Label>
@@ -128,6 +138,33 @@ export function LogPaymentDialog({ debt }: Readonly<{ debt: Debt }>) {
                 {accounts?.map((account) => (
                   <ComboboxItem key={account.id} value={String(account.id)}>
                     {account.name}
+                  </ComboboxItem>
+                ))}
+              </ComboboxContent>
+            </Combobox>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor={`payment-category-${debt.id}`}>{t("transactions.form.category")}</Label>
+            <Combobox
+              value={selectedCategoryId}
+              onValueChange={(value) => setCategoryId(value ?? "")}
+              items={categories?.map((category) => ({
+                value: String(category.id),
+                label: category.name,
+              }))}
+            >
+              <ComboboxTrigger id={`payment-category-${debt.id}`} className="w-full">
+                <ComboboxValue placeholder={t("transactions.form.uncategorized")} />
+              </ComboboxTrigger>
+              <ComboboxContent
+                searchPlaceholder={t("transactions.form.searchCategory")}
+                emptyMessage={t("transactions.form.noCategoryFound")}
+              >
+                {categories?.map((category) => (
+                  <ComboboxItem key={category.id} value={String(category.id)}>
+                    <CategoryDot categoryId={category.id} />
+                    {category.name}
                   </ComboboxItem>
                 ))}
               </ComboboxContent>

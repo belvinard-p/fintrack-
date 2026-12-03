@@ -255,3 +255,65 @@ def test_update_debt_recalculates_remaining_balance_after_principal_change(clien
     )
     assert response.status_code == 200
     assert response.json()["remaining_balance"] == "19550.00"
+
+
+def _payment_transaction(client, headers):
+    items = client.get("/transactions/", headers=headers).json()["items"]
+    return next(t for t in items if t["source"] == "debt_payment")
+
+
+def test_debt_payment_uses_the_requested_category(client):
+    headers = register_and_login(client, email="paycat@example.com")
+    account_id = default_account_id(client, headers)
+    debt = create_debt(client, headers)
+    category = client.post("/categories/", json={"name": "Loans"}, headers=headers).json()
+
+    response = client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "500.00", "account_id": account_id, "category_id": category["id"]},
+        headers=headers,
+    )
+    assert response.status_code == 201
+    assert _payment_transaction(client, headers)["category_id"] == category["id"]
+
+
+def test_debt_payment_defaults_to_the_users_debt_category(client):
+    headers = register_and_login(client, email="paydefault@example.com")
+    account_id = default_account_id(client, headers)
+    debt = create_debt(client, headers)
+    category = client.post("/categories/", json={"name": "Debt"}, headers=headers).json()
+
+    client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "500.00", "account_id": account_id},
+        headers=headers,
+    )
+    assert _payment_transaction(client, headers)["category_id"] == category["id"]
+
+
+def test_debt_payment_without_any_debt_category_stays_uncategorized(client):
+    headers = register_and_login(client, email="paynone@example.com")
+    account_id = default_account_id(client, headers)
+    debt = create_debt(client, headers)
+
+    client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "500.00", "account_id": account_id},
+        headers=headers,
+    )
+    assert _payment_transaction(client, headers)["category_id"] is None
+
+
+def test_debt_payment_rejects_another_users_category(client):
+    owner = register_and_login(client, email="catowner@example.com")
+    other = register_and_login(client, email="catother@example.com")
+    foreign = client.post("/categories/", json={"name": "Private"}, headers=owner).json()
+    account_id = default_account_id(client, other)
+    debt = create_debt(client, other)
+
+    response = client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "500.00", "account_id": account_id, "category_id": foreign["id"]},
+        headers=other,
+    )
+    assert response.status_code == 404

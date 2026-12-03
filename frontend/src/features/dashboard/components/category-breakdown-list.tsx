@@ -8,6 +8,14 @@ import type { CategorySpending } from "../types";
 
 const TOP_CATEGORIES = 5;
 
+// For spending with no category of its own, the API sends one of these names; they are translated here.
+function categoryLabel(category: CategorySpending, t: (key: string) => string): string {
+  if (category.category_id !== null) return category.category_name;
+  if (category.category_name === "Debt payments") return t("dashboard.summary.debtPayments");
+  if (category.category_name === "Uncategorized") return t("transactions.list.uncategorized");
+  return category.category_name;
+}
+
 function CategoryRow({
   label,
   dot,
@@ -54,7 +62,7 @@ export function CategoryBreakdownList({
         {visibleCategories.map((category) => (
           <CategoryRow
             key={category.category_id ?? "none"}
-            label={category.category_name}
+            label={categoryLabel(category, t)}
             dot={<CategoryDot categoryId={category.category_id} />}
             total={Number(category.total)}
             share={shareOf(Number(category.total))}

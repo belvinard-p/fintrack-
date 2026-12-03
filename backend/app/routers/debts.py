@@ -12,6 +12,7 @@ from app.core.debt_math import split_payment
 from app.models.user import User
 from app.models.debt import Debt, DebtPayment
 from app.models.account import Account
+from app.models.category import Category
 from app.models.transaction import Transaction, TransactionSource
 from app.schemas.debt import DebtCreate, DebtUpdate, DebtOut, DebtPaymentCreate, DebtPaymentOut
 
@@ -19,6 +20,8 @@ router = APIRouter(prefix="/debts", tags=["debts"])
 
 DEBT_NOT_FOUND = "Debt not found"
 ACCOUNT_NOT_FOUND = "Account not found"
+CATEGORY_NOT_FOUND = "Category not found"
+DEFAULT_DEBT_CATEGORY = "debt"
 DEBT_HAS_PAYMENTS = "This debt still has payments logged against it. Delete them first."
 
 
@@ -35,6 +38,25 @@ def _to_debt_out(debt: Debt, payments_total) -> DebtOut:
         remaining_balance=remaining,
         created_at=debt.created_at,
     )
+
+
+def _payment_category_id(db: Session, user_id: int, requested: int | None) -> int | None:
+    """Category of a debt payment, so that it counts against that category's budget.
+
+    An explicit category must belong to the user. Without one, the user's category named "Debt" is used when it
+    exists: a payment logged from the Debts screen then consumes the "Debt" budget instead of being invisible to it.
+    """
+    if requested is not None:
+        category = db.query(Category).filter(Category.id == requested, Category.user_id == user_id).first()
+        if not category:
+            raise HTTPException(status_code=404, detail=CATEGORY_NOT_FOUND)
+        return category.id
+    default = (
+        db.query(Category)
+        .filter(Category.user_id == user_id, func.lower(Category.name) == DEFAULT_DEBT_CATEGORY)
+        .first()
+    )
+    return default.id if default else None
 
 
 def _remaining_balance(db: Session, debt: Debt) -> Decimal:
@@ -139,7 +161,7 @@ def delete_debt(
     status_code=status.HTTP_201_CREATED,
     responses={
         400: {"description": LOCKED_MONTH_DETAIL},
-        404: {"description": f"{DEBT_NOT_FOUND} or {ACCOUNT_NOT_FOUND}"},
+        404: {"description": f"{DEBT_NOT_FOUND}, {ACCOUNT_NOT_FOUND} or {CATEGORY_NOT_FOUND}"},
     },
 )
 def create_debt_payment(
@@ -163,13 +185,15 @@ def create_debt_payment(
     if not account:
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND)
 
+    category_id = _payment_category_id(db, current_user.id, payload.category_id)
+
     remaining_balance = _remaining_balance(db, debt)
     principal_portion, interest_portion = split_payment(remaining_balance, debt.annual_rate, payload.amount)
 
     new_transaction = Transaction(
         user_id=current_user.id,
         account_id=payload.account_id,
-        category_id=None,
+        category_id=category_id,
         date=payload.date,
         description=payload.description or f"Payment — {debt.name}",
         amount=-payload.amount,

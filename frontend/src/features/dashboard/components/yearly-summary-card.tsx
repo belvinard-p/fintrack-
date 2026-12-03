@@ -4,6 +4,7 @@ import { useYearlySummary } from "../hooks/use-yearly-summary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CategoryBreakdownList } from "./category-breakdown-list";
+import { SavedToGoalsCard } from "./saved-to-goals-card";
 import { PeriodDelta } from "./period-delta";
 import { YearlyBreakdownChart } from "./yearly-breakdown-chart";
 import { useLanguage } from "@/lib/i18n";
@@ -40,7 +41,7 @@ export function YearlySummaryCard({ year }: Readonly<{ year: string }>) {
 
         {summary && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {hasIncome && (
                 <div className="space-y-1 rounded-lg border p-4">
                   <p className="text-sm text-muted-foreground">{t("dashboard.summary.income")}</p>
@@ -68,6 +69,8 @@ export function YearlySummaryCard({ year }: Readonly<{ year: string }>) {
                   period="year"
                 />
               </div>
+
+              <SavedToGoalsCard total={summary.total_savings} />
 
               {hasIncome && (
                 <>

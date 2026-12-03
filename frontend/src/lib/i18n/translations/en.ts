@@ -208,6 +208,9 @@ export const en = {
       noPreviousYear: "No data last year",
       expensesByCategory: "Where your money went",
       others: "Others ({count})",
+      debtPayments: "Debt payments",
+      savedToGoals: "Saved toward goals",
+      savedToGoalsHint: "Not counted as spending",
       showAll: "Show all {count} categories",
       showLess: "Show less",
       onboardingTitle: "Start with this month's income",
@@ -310,6 +313,7 @@ export const en = {
     payment: {
       logPayment: "Log a payment",
       logPaymentTitle: "Log a payment for {name}",
+      recordedTip: "This also records a transaction. No need to add it again under Transactions.",
       date: "Date",
       amount: "Amount paid",
       account: "Paid from account",

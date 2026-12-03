@@ -21,6 +21,7 @@ export interface MonthlySummary {
   income_set: boolean;
   total_income: string;
   total_expenses: string;
+  total_savings: string;
   net: string;
   savings_rate: string | null;
   transaction_count: number;
@@ -39,6 +40,7 @@ export interface YearlySummary {
   income_set_months: number;
   total_income: string;
   total_expenses: string;
+  total_savings: string;
   net: string;
   savings_rate: string | null;
   transaction_count: number;

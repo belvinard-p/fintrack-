@@ -23,6 +23,7 @@ class MonthlySummary(BaseModel):
     income_set: bool
     total_income: Decimal
     total_expenses: Decimal
+    total_savings: Decimal = Decimal("0")  # moved into goals: kept out of expenses
     net: Decimal
     savings_rate: Decimal | None
     transaction_count: int
@@ -41,6 +42,7 @@ class YearlySummary(BaseModel):
     income_set_months: int
     total_income: Decimal
     total_expenses: Decimal
+    total_savings: Decimal = Decimal("0")  # moved into goals: kept out of expenses
     net: Decimal
     savings_rate: Decimal | None
     transaction_count: int

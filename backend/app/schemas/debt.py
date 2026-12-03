@@ -36,6 +36,7 @@ class DebtPaymentCreate(BaseModel):
     date: DateType
     amount: Decimal = Field(gt=0)
     account_id: int
+    category_id: Optional[int] = None
     description: Optional[str] = Field(default=None, max_length=255)
 
     @field_validator("date")

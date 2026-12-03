@@ -191,3 +191,37 @@ def test_spending_by_month_excludes_older_than_12_months(client, db_session):
 
     assert _months_ago_date(13).strftime("%Y-%m") not in months
     assert _months_ago_date(11).strftime("%Y-%m") in months
+
+
+def test_monthly_summary_keeps_savings_out_of_expenses_and_names_debt_payments(client):
+    headers = register_and_login(client, email="dashsavings@example.com")
+    account_id = client.get("/accounts/", headers=headers).json()[0]["id"]
+    food = get_category_id(client, headers, "Food")
+
+    client.put(f"/income/{CURRENT_MONTH}", json={"amount": "1000.00"}, headers=headers)
+    client.post(
+        "/transactions/",
+        json={"account_id": account_id, "date": TODAY_ISO, "description": "Lunch", "amount": "-100.00", "category_id": food},
+        headers=headers,
+    )
+    goal = client.post("/goals/", json={"name": "House", "target_amount": "5000.00"}, headers=headers).json()
+    client.post(
+        f"/goals/{goal['id']}/contribute",
+        json={"date": TODAY_ISO, "amount": "300.00", "account_id": account_id},
+        headers=headers,
+    )
+    debt = client.post(
+        "/debts/", json={"name": "Loan", "type": "loan", "principal": "1000.00"}, headers=headers
+    ).json()
+    client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "200.00", "account_id": account_id},
+        headers=headers,
+    )
+
+    data = client.get(f"/transactions/dashboard/monthly-summary?month={CURRENT_MONTH}", headers=headers).json()
+    assert data["total_savings"] == "300.00"
+    assert data["total_expenses"] == "300.00"  # 100 food + 200 debt payment, not the 300 saved
+    assert data["net"] == "700.00"
+    by_name = {c["category_name"]: c["total"] for c in data["expenses_by_category"]}
+    assert by_name == {"Food": "100.00", "Debt payments": "200.00"}

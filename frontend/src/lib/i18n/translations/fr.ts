@@ -210,6 +210,9 @@ export const fr: typeof en = {
       noPreviousYear: "Pas de données l'année dernière",
       expensesByCategory: "Où est passé votre argent",
       others: "Autres ({count})",
+      debtPayments: "Remboursements de dettes",
+      savedToGoals: "Épargné vers les objectifs",
+      savedToGoalsHint: "Non compté comme dépense",
       showAll: "Voir les {count} catégories",
       showLess: "Réduire",
       onboardingTitle: "Commencez par le revenu du mois",
@@ -312,6 +315,7 @@ export const fr: typeof en = {
     payment: {
       logPayment: "Enregistrer un paiement",
       logPaymentTitle: "Enregistrer un paiement pour {name}",
+      recordedTip: "Cela crée aussi une transaction. Inutile de la saisir à nouveau dans Transactions.",
       date: "Date",
       amount: "Montant payé",
       account: "Payé depuis le compte",

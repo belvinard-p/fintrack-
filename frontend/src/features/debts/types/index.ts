@@ -39,5 +39,6 @@ export interface DebtPaymentCreate {
   date: string;
   amount: string;
   account_id: number;
+  category_id?: number;
   description?: string;
 }
