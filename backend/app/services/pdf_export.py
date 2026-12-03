@@ -290,6 +290,8 @@ def generate_transactions_pdf(
     savings_by_month = build_savings_by_month(transactions)
     total_income, total_expenses, net = compute_totals(month_rows)
     total_savings = sum(savings_by_month.values(), Decimal("0"))
+    # Same definition as the dashboard: what is left once expenses and money put into goals are taken out.
+    net -= total_savings
 
     if not transactions:
         elements.append(Paragraph(t["no_data"], styles["Normal"]))
@@ -318,7 +320,9 @@ def generate_transactions_pdf(
                         fmt(income) if income is not None else "-",
                         fmt(-expenses),
                         fmt(savings_by_month.get(month, Decimal("0"))),
-                        fmt(income - expenses) if income is not None else "-",
+                        fmt(income - expenses - savings_by_month.get(month, Decimal("0")))
+                        if income is not None
+                        else "-",
                     ]
                 )
             monthly_table = Table(monthly_table_rows, colWidths=[3 * cm, 3.5 * cm, 3.5 * cm, 3.5 * cm, 3.5 * cm])

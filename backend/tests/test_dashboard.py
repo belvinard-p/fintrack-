@@ -222,6 +222,6 @@ def test_monthly_summary_keeps_savings_out_of_expenses_and_names_debt_payments(c
     data = client.get(f"/transactions/dashboard/monthly-summary?month={CURRENT_MONTH}", headers=headers).json()
     assert data["total_savings"] == "300.00"
     assert data["total_expenses"] == "300.00"  # 100 food + 200 debt payment, not the 300 saved
-    assert data["net"] == "700.00"
+    assert data["net"] == "400.00"  # 1000 income - 300 expenses - 300 saved
     by_name = {c["category_name"]: c["total"] for c in data["expenses_by_category"]}
     assert by_name == {"Food": "100.00", "Debt payments": "200.00"}

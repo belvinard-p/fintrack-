@@ -188,6 +188,7 @@ def monthly_summary(
     prev_income = _declared_income(db, current_user.id, prev_year, prev_month) or Decimal("0")
     prev_expenses, _ = _month_expenses(db, current_user.id, prev_year, prev_month)
     savings = _month_savings(db, current_user.id, year, month_number)
+    prev_savings = _month_savings(db, current_user.id, prev_year, prev_month)
 
     return MonthlySummary(
         month=month,
@@ -195,13 +196,14 @@ def monthly_summary(
         total_income=income,
         total_expenses=expenses,
         total_savings=savings,
-        net=income - expenses,
+        # What is left to spend: income minus expenses and minus the money already put into goals.
+        net=income - expenses - savings,
         savings_rate=((income - expenses) / income * 100).quantize(Decimal("0.1")) if income > 0 else None,
         transaction_count=count,
         previous=PeriodTotals(
             total_income=prev_income,
             total_expenses=prev_expenses,
-            net=prev_income - prev_expenses,
+            net=prev_income - prev_expenses - prev_savings,
         ),
         expenses_by_category=_expenses_by_category(
             db,
@@ -242,10 +244,12 @@ def yearly_summary(
 
     prev_total_income = Decimal("0")
     prev_total_expenses = Decimal("0")
+    prev_total_savings = Decimal("0")
     for month_number in range(1, 13):
         prev_total_income += _declared_income(db, current_user.id, prev_year_number, month_number) or Decimal("0")
         prev_expenses, _ = _month_expenses(db, current_user.id, prev_year_number, month_number)
         prev_total_expenses += prev_expenses
+        prev_total_savings += _month_savings(db, current_user.id, prev_year_number, month_number)
 
     return YearlySummary(
         year=year,
@@ -253,7 +257,7 @@ def yearly_summary(
         total_income=total_income,
         total_expenses=total_expenses,
         total_savings=total_savings,
-        net=total_income - total_expenses,
+        net=total_income - total_expenses - total_savings,
         savings_rate=((total_income - total_expenses) / total_income * 100).quantize(Decimal("0.1"))
         if total_income > 0
         else None,
@@ -261,7 +265,7 @@ def yearly_summary(
         previous=PeriodTotals(
             total_income=prev_total_income,
             total_expenses=prev_total_expenses,
-            net=prev_total_income - prev_total_expenses,
+            net=prev_total_income - prev_total_expenses - prev_total_savings,
         ),
         expenses_by_category=_expenses_by_category(
             db, current_user, extract("year", Transaction.date) == year_number
