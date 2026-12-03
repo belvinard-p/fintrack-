@@ -9,6 +9,7 @@ from app.core.deps import get_current_user
 from app.core.audit import log_action
 from app.core.month_lock import is_locked_month, LOCKED_MONTH_DETAIL
 from app.core.debt_math import split_payment
+from app.core.allocation import ensure_within_income
 from app.models.user import User
 from app.models.debt import Debt, DebtPayment
 from app.models.account import Account
@@ -186,6 +187,9 @@ def create_debt_payment(
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND)
 
     category_id = _payment_category_id(db, current_user.id, payload.category_id)
+    ensure_within_income(
+        db, current_user.id, payload.date.strftime("%Y-%m"), extra_spend=(category_id, payload.amount)
+    )
 
     remaining_balance = _remaining_balance(db, debt)
     principal_portion, interest_portion = split_payment(remaining_balance, debt.annual_rate, payload.amount)

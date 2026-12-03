@@ -13,7 +13,7 @@ from app.core.month_lock import (
     LOCKED_MONTH_DETAIL,
     LOCKED_GOAL_ALLOCATION_MONTH_DETAIL,
 )
-from app.core.allocation import remaining_income
+from app.core.allocation import ensure_within_income, remaining_income
 from app.models.user import User
 from app.models.goal import Goal, GoalAllocation, GoalContribution
 from app.models.account import Account
@@ -172,6 +172,10 @@ def contribute_to_goal(
     )
     if not account:
         raise HTTPException(status_code=404, detail=ACCOUNT_NOT_FOUND)
+
+    ensure_within_income(
+        db, current_user.id, payload.date.strftime("%Y-%m"), extra_goal=(goal.id, payload.amount)
+    )
 
     new_transaction = Transaction(
         user_id=current_user.id,

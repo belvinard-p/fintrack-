@@ -317,3 +317,46 @@ def test_debt_payment_rejects_another_users_category(client):
         headers=other,
     )
     assert response.status_code == 404
+
+
+def _income_fully_budgeted(client, headers, category_name="Debt"):
+    """Income 1000, entirely given to a 'Debt' budget of 1000 (nothing else planned)."""
+    month = TODAY.strftime("%Y-%m")
+    client.put(f"/income/{month}", json={"amount": "1000.00"}, headers=headers)
+    category = client.post("/categories/", json={"name": category_name}, headers=headers).json()
+    client.post(
+        "/budgets/",
+        json={"category_id": category["id"], "monthly_limit": "1000.00", "month": month},
+        headers=headers,
+    )
+    return category
+
+
+def test_debt_payment_inside_its_category_budget_is_allowed(client):
+    headers = register_and_login(client, email="debtbudgetok@example.com")
+    account_id = default_account_id(client, headers)
+    _income_fully_budgeted(client, headers)
+    debt = create_debt(client, headers)
+
+    response = client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "400.00", "account_id": account_id},
+        headers=headers,
+    )
+    assert response.status_code == 201  # lands in the "Debt" budget, which already counts toward the income
+
+
+def test_debt_payment_outside_any_budget_is_refused_when_income_is_fully_committed(client):
+    headers = register_and_login(client, email="debtbudgetfull@example.com")
+    account_id = default_account_id(client, headers)
+    _income_fully_budgeted(client, headers, category_name="Rent")  # no "Debt" category, so the payment is unbudgeted
+    debt = create_debt(client, headers)
+
+    response = client.post(
+        f"/debts/{debt['id']}/payments",
+        json={"date": TODAY_ISO, "amount": "400.00", "account_id": account_id},
+        headers=headers,
+    )
+    assert response.status_code == 400
+    assert "Not enough income left" in response.json()["detail"]
+    assert client.get("/transactions/", headers=headers).json()["total"] == 0

@@ -301,3 +301,55 @@ def test_goal_status_scoped_to_month(client):
     response = client.get(f"/goals/status?month={current_month}", headers=headers)
     statuses = response.json()
     assert statuses[0]["monthly_contributed"] == "0.00"
+
+
+CURRENT_MONTH = TODAY.strftime("%Y-%m")
+
+
+def _fully_planned_month(client, headers, email_budget_limit="600.00", allocation="400.00"):
+    """Income 1000 = one 600 budget + a 400 allocation to the 'House' goal: nothing is left to commit."""
+    client.put(f"/income/{CURRENT_MONTH}", json={"amount": "1000.00"}, headers=headers)
+    category = client.post("/categories/", json={"name": "Rent"}, headers=headers).json()
+    client.post(
+        "/budgets/",
+        json={"category_id": category["id"], "monthly_limit": email_budget_limit, "month": CURRENT_MONTH},
+        headers=headers,
+    )
+    house = client.post("/goals/", json={"name": "House", "target_amount": "9000.00"}, headers=headers).json()
+    client.put(f"/goals/{house['id']}/allocations/{CURRENT_MONTH}", json={"amount": allocation}, headers=headers)
+    return house
+
+
+def test_contribution_to_an_unplanned_goal_is_refused_when_income_is_fully_committed(client):
+    headers = register_and_login(client, email="commitfull@example.com")
+    _fully_planned_month(client, headers)
+    test_goal = client.post("/goals/", json={"name": "Test", "target_amount": "500.00"}, headers=headers).json()
+
+    response = contribute(client, headers, test_goal["id"], "50.00")
+    assert response.status_code == 400
+    assert "Not enough income left" in response.json()["detail"]
+    assert "0.00 left" in response.json()["detail"]
+
+
+def test_contribution_inside_the_planned_allocation_is_allowed(client):
+    headers = register_and_login(client, email="commitplanned@example.com")
+    house = _fully_planned_month(client, headers)
+
+    assert contribute(client, headers, house["id"], "400.00").status_code == 201
+    # The plan is used up: one more unit would commit more than the income.
+    assert contribute(client, headers, house["id"], "1.00").status_code == 400
+
+
+def test_contribution_fits_when_income_is_left_over(client):
+    headers = register_and_login(client, email="commitroom@example.com")
+    _fully_planned_month(client, headers, email_budget_limit="500.00")  # 100 left
+    test_goal = client.post("/goals/", json={"name": "Test", "target_amount": "500.00"}, headers=headers).json()
+
+    assert contribute(client, headers, test_goal["id"], "100.00").status_code == 201
+    assert contribute(client, headers, test_goal["id"], "0.01").status_code == 400
+
+
+def test_contribution_is_not_capped_when_no_income_is_declared(client):
+    headers = register_and_login(client, email="commitnoincome@example.com")
+    goal = client.post("/goals/", json={"name": "Free", "target_amount": "500.00"}, headers=headers).json()
+    assert contribute(client, headers, goal["id"], "300.00").status_code == 201
