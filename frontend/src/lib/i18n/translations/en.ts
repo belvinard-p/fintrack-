@@ -1,4 +1,9 @@
 export const en = {
+  // Errors the API sends as { code, params }: shown here in the user's language.
+  apiErrors: {
+    income_fully_committed:
+      "Not enough income left for {month}: your budgets, savings and other spending already commit {committed} of {income} ({left} left). Plan it in your budget or goal allocation first, or raise this month's income.",
+  },
   common: {
     cancel: "Cancel",
     delete: "Delete",

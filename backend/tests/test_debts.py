@@ -358,5 +358,6 @@ def test_debt_payment_outside_any_budget_is_refused_when_income_is_fully_committ
         headers=headers,
     )
     assert response.status_code == 400
-    assert "Not enough income left" in response.json()["detail"]
+    assert response.json()["detail"]["code"] == "income_fully_committed"
+    assert "Not enough income left" in response.json()["detail"]["message"]
     assert client.get("/transactions/", headers=headers).json()["total"] == 0

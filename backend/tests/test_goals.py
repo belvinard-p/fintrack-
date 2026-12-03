@@ -327,8 +327,14 @@ def test_contribution_to_an_unplanned_goal_is_refused_when_income_is_fully_commi
 
     response = contribute(client, headers, test_goal["id"], "50.00")
     assert response.status_code == 400
-    assert "Not enough income left" in response.json()["detail"]
-    assert "0.00 left" in response.json()["detail"]
+    assert response.json()["detail"]["code"] == "income_fully_committed"
+    assert "Not enough income left" in response.json()["detail"]["message"]
+    assert response.json()["detail"]["params"] == {
+        "month": CURRENT_MONTH,
+        "committed": "1000.00",
+        "income": "1000.00",
+        "left": "0.00",
+    }
 
 
 def test_contribution_inside_the_planned_allocation_is_allowed(client):

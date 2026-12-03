@@ -58,6 +58,9 @@ def remaining_income(
     )
 
 
+INCOME_FULLY_COMMITTED = "income_fully_committed"
+
+
 def _month_bounds(month: str) -> tuple[date, date]:
     year, month_number = int(month[:4]), int(month[5:7])
     start = date(year, month_number, 1)
@@ -159,11 +162,17 @@ def ensure_within_income(
     after = committed_total(db, user_id, month, extra_goal=extra_goal, extra_spend=extra_spend)
     available = Decimal(income.amount)
     if after > available and after > before:
+        left = max(available - before, Decimal("0"))
+        # A code plus values, so the frontend can show it in the user's language; "message" is for API users.
         raise HTTPException(
             status_code=400,
-            detail=(
-                f"Not enough income left for {month}: your budgets, savings and other spending already commit "
-                f"{before:.2f} of {available:.2f} ({max(available - before, Decimal('0')):.2f} left). "
-                "Plan it in your budget or goal allocation first, or raise this month's income."
-            ),
+            detail={
+                "code": INCOME_FULLY_COMMITTED,
+                "message": (
+                    f"Not enough income left for {month}: your budgets, savings and other spending already commit "
+                    f"{before:.2f} of {available:.2f} ({left:.2f} left). "
+                    "Plan it in your budget or goal allocation first, or raise this month's income."
+                ),
+                "params": {"month": month, "committed": f"{before:.2f}", "income": f"{available:.2f}", "left": f"{left:.2f}"},
+            },
         )

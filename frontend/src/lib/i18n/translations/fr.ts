@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const fr: typeof en = {
+  apiErrors: {
+    income_fully_committed:
+      "Revenu insuffisant pour {month} : vos budgets, votre épargne et vos autres dépenses engagent déjà {committed} sur {income} ({left} restants). Prévoyez-le d'abord dans votre budget ou l'allocation de l'objectif, ou augmentez le revenu du mois.",
+  },
   common: {
     cancel: "Annuler",
     delete: "Supprimer",

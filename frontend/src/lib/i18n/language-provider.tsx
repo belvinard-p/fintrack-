@@ -2,8 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { translations, type Language } from "./translations";
-
-type TranslateParams = Record<string, string | number>;
+import {
+  LANGUAGE_STORAGE_KEY as STORAGE_KEY,
+  detectDefaultLanguage,
+  getByPath,
+  interpolate,
+  isLanguage,
+  type TranslateParams,
+} from "./translate";
 
 interface LanguageContextValue {
   language: Language;
@@ -12,32 +18,6 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
-const STORAGE_KEY = "fintrack-language";
-
-function isLanguage(value: unknown): value is Language {
-  return value === "en" || value === "fr";
-}
-
-function detectDefaultLanguage(): Language {
-  if (typeof navigator === "undefined") return "en";
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-
-function getByPath(source: unknown, path: string): unknown {
-  return path
-    .split(".")
-    .reduce<unknown>(
-      (acc, key) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[key] : undefined),
-      source
-    );
-}
-
-function interpolate(template: string, params?: TranslateParams): string {
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, key) =>
-    params[key] !== undefined ? String(params[key]) : match
-  );
-}
 
 export function LanguageProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const [language, setLanguage] = useState<Language>("en");
