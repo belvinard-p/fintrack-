@@ -50,10 +50,13 @@ export async function exportTransactionsCsv(): Promise<Blob> {
   return response.data;
 }
 
-export async function exportTransactionsPdf(lang: string): Promise<Blob> {
+export async function exportTransactionsPdf(
+  lang: string,
+  range?: { dateFrom: string; dateTo: string },
+): Promise<Blob> {
   const response = await api.get("/transactions/export/pdf", {
     responseType: "blob",
-    params: { lang },
+    params: { lang, date_from: range?.dateFrom, date_to: range?.dateTo },
   });
   return response.data;
 }

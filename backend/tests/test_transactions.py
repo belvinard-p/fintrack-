@@ -278,6 +278,63 @@ def test_export_transactions_pdf(client):
     assert response.content.startswith(b"%PDF")
 
 
+def test_export_transactions_pdf_filtered_to_one_month(client, db_session, monkeypatch):
+    import calendar
+
+    from app.routers import transactions as transactions_router
+
+    headers = register_and_login(client, email="pdfmonth@example.com")
+    account_id = default_account_id(client, headers)
+    user_id = get_user_id(client, headers)
+    client.post(
+        "/transactions/",
+        json={"account_id": account_id, "date": TODAY_ISO, "description": "this month", "amount": "-10.00"},
+        headers=headers,
+    )
+    insert_transaction(db_session, user_id, account_id, _last_day_of_previous_month, "last month", "-10.00")
+
+    exported = {}
+    real_generate = transactions_router.generate_transactions_pdf
+
+    def spy(transactions, *args, **kwargs):
+        exported["descriptions"] = [t.description for t in transactions]
+        return real_generate(transactions, *args, **kwargs)
+
+    monkeypatch.setattr(transactions_router, "generate_transactions_pdf", spy)
+
+    last_day = calendar.monthrange(TODAY.year, TODAY.month)[1]
+    response = client.get(
+        "/transactions/export/pdf",
+        params={
+            "date_from": TODAY.replace(day=1).isoformat(),
+            "date_to": TODAY.replace(day=last_day).isoformat(),
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert exported["descriptions"] == ["this month"]
+
+    client.get("/transactions/export/pdf", headers=headers)
+    assert sorted(exported["descriptions"]) == ["last month", "this month"]
+
+
+def test_pdf_labels_goal_contributions_and_debt_payments_by_origin():
+    from types import SimpleNamespace
+
+    from app.services.pdf_export import PDF_TRANSLATIONS, category_label
+
+    t = PDF_TRANSLATIONS["fr"]
+    names = {1: "Food"}
+
+    def tx(category_id, source):
+        return SimpleNamespace(category_id=category_id, source=source)
+
+    assert category_label(tx(1, "manual"), names, t) == "Food"
+    assert category_label(tx(None, "goal_contribution"), names, t) == "Objectifs d'épargne"
+    assert category_label(tx(None, "debt_payment"), names, t) == "Remboursement de dettes"
+    assert category_label(tx(None, "manual"), names, t) == "Non catégorisé"
+
+
 def test_export_transactions_pdf_requires_auth(client):
     response = client.get("/transactions/export/pdf")
     assert response.status_code == 401

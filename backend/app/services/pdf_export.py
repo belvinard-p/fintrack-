@@ -2,9 +2,11 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from io import BytesIO
 
+from xml.sax.saxutils import escape
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import (
     Paragraph,
@@ -37,6 +39,8 @@ PDF_TRANSLATIONS = {
         "type_income": "Income",
         "type_expense": "Expense",
         "uncategorized": "Uncategorized",
+        "goal_contribution": "Savings goals",
+        "debt_payment": "Debt payments",
     },
     "fr": {
         "title": "FinTrack — Rapport de transactions",
@@ -60,6 +64,8 @@ PDF_TRANSLATIONS = {
         "type_income": "Revenu",
         "type_expense": "Dépense",
         "uncategorized": "Non catégorisé",
+        "goal_contribution": "Objectifs d'épargne",
+        "debt_payment": "Remboursement de dettes",
     },
 }
 
@@ -67,6 +73,18 @@ HEADER_COLOR = colors.HexColor("#0f172a")
 ROW_ALT_COLOR = colors.HexColor("#f1f5f9")
 INCOME_COLOR = colors.HexColor("#059669")
 EXPENSE_COLOR = colors.HexColor("#dc2626")
+
+
+def category_label(tx, category_names: dict, t: dict) -> str:
+    """Category name; goal contributions and debt payments have none, so they are labelled by origin."""
+    name = category_names.get(tx.category_id)
+    if name:
+        return name
+    source = getattr(tx, "source", None)
+    source = getattr(source, "value", source)
+    if source in ("goal_contribution", "debt_payment"):
+        return t[source]
+    return t["uncategorized"]
 
 
 def build_month_rows(transactions, monthly_incomes: dict) -> list[tuple[str, Decimal | None, Decimal]]:
@@ -156,7 +174,7 @@ def generate_transactions_pdf(
     for tx in transactions:
         if tx.amount >= 0:
             continue
-        name = category_names.get(tx.category_id, t["uncategorized"])
+        name = category_label(tx, category_names, t)
         category_totals[name] = category_totals.get(name, Decimal("0")) + tx.amount
 
     if category_totals:
@@ -171,11 +189,12 @@ def generate_transactions_pdf(
         elements.append(Spacer(1, 0.8 * cm))
 
     elements.append(Paragraph(t["transactions"], styles["Heading2"]))
+    cell_style = ParagraphStyle("cell", parent=styles["Normal"], fontSize=9, leading=11)
     transaction_rows = [[t["date"], t["description"], t["category"], t["type"], t["amount"]]] + [
         [
             tx.date.isoformat(),
-            tx.description,
-            category_names.get(tx.category_id, t["uncategorized"]),
+            Paragraph(escape(tx.description or ""), cell_style),
+            Paragraph(escape(category_label(tx, category_names, t)), cell_style),
             t["type_income"] if tx.amount >= 0 else t["type_expense"],
             f"{tx.amount:.2f}",
         ]
@@ -183,7 +202,7 @@ def generate_transactions_pdf(
     ]
     transaction_table = Table(
         transaction_rows,
-        colWidths=[2.3 * cm, 5.2 * cm, 3.5 * cm, 2.5 * cm, 2.5 * cm],
+        colWidths=[2.3 * cm, 5.2 * cm, 3.7 * cm, 2.1 * cm, 2.7 * cm],
         repeatRows=1,
     )
     style = _table_style()
@@ -206,6 +225,7 @@ def _table_style() -> TableStyle:
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("ALIGN", (-1, 0), (-1, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, ROW_ALT_COLOR]),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ("TOPPADDING", (0, 0), (-1, -1), 4),
