@@ -19,6 +19,12 @@ function progressPercent(goal: Goal): number {
   return Math.min(100, Math.round((current / target) * 100));
 }
 
+// "YYYY-MM-DD" is read as a local date: new Date("YYYY-MM-DD") would be UTC and can show the previous day.
+function formatTargetDate(value: string, language: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(language, { dateStyle: "medium" });
+}
+
 interface GoalItemProps {
   goal: Goal;
   month: string;
@@ -26,7 +32,7 @@ interface GoalItemProps {
 }
 
 export function GoalItem({ goal, month, status }: Readonly<GoalItemProps>) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [showHistory, setShowHistory] = useState(false);
 
   return (
@@ -37,6 +43,11 @@ export function GoalItem({ goal, month, status }: Readonly<GoalItemProps>) {
           <p className="text-sm text-muted-foreground">
             {goal.current_amount} / {goal.target_amount}
           </p>
+          {goal.target_date && (
+            <p className="text-sm text-muted-foreground">
+              {t("goals.list.targetDate", { date: formatTargetDate(goal.target_date, language) })}
+            </p>
+          )}
         </div>
         {goal.is_completed && <Badge>{t("goals.list.goalReached")}</Badge>}
       </div>

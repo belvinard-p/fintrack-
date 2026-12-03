@@ -404,6 +404,7 @@ export const en = {
       failedToLoad: "Failed to load goals",
       empty: "No goals yet",
       goalReached: "Goal reached",
+      targetDate: "Target date: {date}",
       addFunds: "Add funds",
       addFundsTitle: "Add funds to {name}",
       date: "Date",

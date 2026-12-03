@@ -406,6 +406,7 @@ export const fr: typeof en = {
       failedToLoad: "Échec du chargement des objectifs",
       empty: "Aucun objectif pour le moment",
       goalReached: "Objectif atteint",
+      targetDate: "Date cible : {date}",
       addFunds: "Ajouter des fonds",
       addFundsTitle: "Ajouter des fonds à {name}",
       date: "Date",
